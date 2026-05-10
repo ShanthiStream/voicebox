@@ -18,6 +18,9 @@ if _custom_models_dir:
     os.environ["HF_HUB_CACHE"] = _custom_models_dir
     logger.info("Model download path set to: %s", _custom_models_dir)
 
+# Ollama configuration
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
+
 # Default data directory (used in development)
 _data_dir = Path("data").resolve()
 

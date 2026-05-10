@@ -219,6 +219,7 @@ TTS_ENGINES = {
 
 LLM_ENGINES = {
     "qwen_llm": "Qwen3 LLM",
+    "ollama": "Ollama",
 }
 
 
@@ -459,6 +460,77 @@ def _get_qwen_llm_configs() -> list[ModelConfig]:
     ]
 
 
+def _get_ollama_llm_configs() -> list[ModelConfig]:
+    """Return Ollama LLM configs, dynamically discovered from the local instance."""
+    from ..config import OLLAMA_URL
+    import requests
+    import logging
+
+    # Base list of common models we always want to show as options
+    configs = [
+        ModelConfig(
+            model_name="llama3.2",
+            display_name="Llama 3.2 (Ollama)",
+            engine="ollama",
+            hf_repo_id="ollama/llama3.2",
+            model_size="llama3.2",
+        ),
+        ModelConfig(
+            model_name="qwen3.5:0.8b",
+            display_name="Qwen 3.5 0.8B (Ollama)",
+            engine="ollama",
+            hf_repo_id="ollama/qwen3.5:0.8b",
+            model_size="qwen3.5:0.8b",
+        ),
+        ModelConfig(
+            model_name="phi4-mini",
+            display_name="Phi 4 Mini (Ollama)",
+            engine="ollama",
+            hf_repo_id="ollama/phi4-mini",
+            model_size="phi4-mini",
+        ),
+    ]
+
+    # Try to fetch dynamic models from Ollama
+    try:
+        # Use a short timeout to avoid blocking startup
+        response = requests.get(f"{OLLAMA_URL}/api/tags", timeout=1.0)
+        if response.status_code == 200:
+            existing_sizes = {c.model_size for c in configs}
+            ollama_models = response.json().get("models", [])
+            for m in ollama_models:
+                name = m["name"]
+                # Skip if already in list or if it's an embedding model
+                if name not in existing_sizes and "embed" not in name.lower():
+                    configs.append(
+                        ModelConfig(
+                            model_name=name,
+                            display_name=f"{name} (Ollama)",
+                            engine="ollama",
+                            hf_repo_id=f"ollama/{name}",
+                            model_size=name,
+                        )
+                    )
+    except Exception as e:
+        # If Ollama is down, just return the static list
+        logging.getLogger(__name__).debug("Failed to fetch dynamic Ollama models: %s", e)
+
+    return configs
+
+
+def get_llm_engine_for_model(model_size: str) -> str:
+    """Find the engine that supports the given model size."""
+    # Check Qwen models
+    if any(cfg.model_size == model_size for cfg in _get_qwen_llm_configs()):
+        return "qwen_llm"
+    # Check Ollama models
+    if any(cfg.model_size == model_size for cfg in _get_ollama_llm_configs()):
+        return "ollama"
+    # Default to qwen_llm if unknown
+    return "qwen_llm"
+
+
+
 def get_all_model_configs() -> list[ModelConfig]:
     """Return the full list of model configs (TTS + STT + LLM)."""
     return (
@@ -467,6 +539,7 @@ def get_all_model_configs() -> list[ModelConfig]:
         + _get_non_qwen_tts_configs()
         + _get_whisper_configs()
         + _get_qwen_llm_configs()
+        + _get_ollama_llm_configs()
     )
 
 
@@ -477,7 +550,7 @@ def get_tts_model_configs() -> list[ModelConfig]:
 
 def get_llm_model_configs() -> list[ModelConfig]:
     """Return only LLM model configs."""
-    return _get_qwen_llm_configs()
+    return _get_qwen_llm_configs() + _get_ollama_llm_configs()
 
 
 def get_stt_model_configs() -> list[ModelConfig]:
@@ -567,6 +640,13 @@ def unload_model_by_config(config: ModelConfig) -> bool:
             return True
         return False
 
+    if config.engine == "ollama":
+        backend = llm_service.get_llm_model()
+        if backend.is_loaded() and getattr(backend, "model_name", None) == config.model_size:
+            backend.unload_model()
+            return True
+        return False
+
     if config.engine == "qwen":
         tts_model = tts.get_tts_model()
         loaded_size = getattr(tts_model, "_current_model_size", None) or getattr(tts_model, "model_size", None)
@@ -606,6 +686,10 @@ def check_model_loaded(config: ModelConfig) -> bool:
             loaded_size = getattr(backend, "_current_model_size", None) or getattr(backend, "model_size", None)
             return backend.is_loaded() and loaded_size == config.model_size
 
+        if config.engine == "ollama":
+            backend = llm_service.get_llm_model()
+            return backend.is_loaded() and getattr(backend, "model_name", None) == config.model_size
+
         if config.engine == "qwen":
             tts_model = tts.get_tts_model()
             loaded_size = getattr(tts_model, "_current_model_size", None) or getattr(tts_model, "model_size", None)
@@ -637,6 +721,9 @@ def get_model_load_func(config: ModelConfig):
         return lambda: get_tts_backend_for_engine(config.engine).load_model(config.model_size)
 
     if config.engine == "qwen_llm":
+        return lambda: llm_service.get_llm_model().load_model(config.model_size)
+
+    if config.engine == "ollama":
         return lambda: llm_service.get_llm_model().load_model(config.model_size)
 
     return lambda: get_tts_backend_for_engine(config.engine).load_model()
@@ -765,6 +852,10 @@ def get_llm_backend_for_engine(engine: str) -> LLMBackend:
                 from .qwen_llm_backend import PyTorchQwenLLMBackend
 
                 backend = PyTorchQwenLLMBackend()
+        elif engine == "ollama":
+            from .ollama_backend import OllamaLLMBackend
+
+            backend = OllamaLLMBackend()
         else:
             raise ValueError(f"Unknown LLM engine: {engine}. Supported: {list(LLM_ENGINES.keys())}")
 

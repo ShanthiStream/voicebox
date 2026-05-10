@@ -138,7 +138,7 @@ export interface HistoryListResponse {
 
 export type WhisperModelSize = 'base' | 'small' | 'medium' | 'large' | 'turbo';
 
-export type Qwen3ModelSize = '0.6B' | '1.7B' | '4B';
+export type Qwen3ModelSize = '0.6B' | '1.7B' | '4B' | string;
 
 export type CaptureSource = 'dictation' | 'recording' | 'file';
 

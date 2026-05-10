@@ -2,11 +2,14 @@
 LLM inference module - delegates to backend abstraction layer.
 """
 
-from ..backends import get_llm_backend, LLMBackend
+from typing import Optional
+from ..backends import get_llm_backend, get_llm_backend_for_engine, LLMBackend
 
 
-def get_llm_model() -> LLMBackend:
-    """Get LLM backend instance (MLX or PyTorch based on platform)."""
+def get_llm_model(engine: Optional[str] = None) -> LLMBackend:
+    """Get LLM backend instance (MLX, PyTorch or Ollama based on platform/engine)."""
+    if engine:
+        return get_llm_backend_for_engine(engine)
     return get_llm_backend()
 
 

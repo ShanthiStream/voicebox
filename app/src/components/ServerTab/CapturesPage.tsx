@@ -407,6 +407,11 @@ export function CapturesPage() {
                 <SelectItem value="4B">
                   {t('settings.captures.refinement.model.size40', { tail: t('settings.captures.refinement.model.tail.fullQuality') })}
                 </SelectItem>
+                <div className="h-px bg-muted my-1" />
+                <SelectItem value="llama3">Llama 3 (Ollama)</SelectItem>
+                <SelectItem value="qwen2">Qwen 2 (Ollama)</SelectItem>
+                <SelectItem value="phi3">Phi 3 (Ollama)</SelectItem>
+                <SelectItem value="mistral">Mistral (Ollama)</SelectItem>
               </SelectContent>
             </Select>
           }

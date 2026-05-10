@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 
 from .. import models
-from ..backends import get_llm_model_configs
+from ..backends import get_llm_model_configs, get_llm_engine_for_model
 from ..services import llm
 from ..services.task_queue import create_background_task
 from ..utils.tasks import get_task_manager
@@ -18,8 +18,10 @@ router = APIRouter()
 
 @router.post("/llm/generate", response_model=models.LLMGenerateResponse)
 async def llm_generate(request: models.LLMGenerateRequest):
-    """Run a single-turn Qwen3 completion."""
-    backend = llm.get_llm_model()
+    """Run a single-turn LLM completion."""
+    # Resolve the correct engine for this model size
+    engine = get_llm_engine_for_model(request.model_size) if request.model_size else "qwen_llm"
+    backend = llm.get_llm_model(engine)
     model_size = request.model_size or backend.model_size
 
     valid_sizes = {cfg.model_size for cfg in get_llm_model_configs()}

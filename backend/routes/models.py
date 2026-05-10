@@ -250,6 +250,7 @@ async def get_model_status():
             "hf_repo_id": cfg.hf_repo_id,
             "model_size": cfg.model_size,
             "check_loaded": lambda c=cfg: check_model_loaded(c),
+            "engine": cfg.engine,
         }
         for cfg in registry_configs
     ]
@@ -304,7 +305,26 @@ async def get_model_status():
                                 pass
                         break
 
-            if not downloaded:
+            if config["engine"] == "ollama":
+                from ..config import OLLAMA_URL
+                import httpx
+                try:
+                    async with httpx.AsyncClient(timeout=1.0) as client:
+                        resp = await client.get(f"{OLLAMA_URL}/api/tags")
+                        if resp.status_code == 200:
+                            ollama_models = resp.json().get("models", [])
+                            available_names = [m["name"] for m in ollama_models]
+                            if config["model_size"] in available_names or any(m.startswith(f"{config['model_size']}:") for m in available_names):
+                                downloaded = True
+                                # Find the model to get its size
+                                for m in ollama_models:
+                                    if m["name"] == config["model_size"] or m["name"].startswith(f"{config['model_size']}:"):
+                                        size_mb = m.get("size", 0) / (1024 * 1024)
+                                        break
+                except Exception:
+                    pass
+
+            if not downloaded and config["engine"] != "ollama":
                 try:
                     cache_dir = hf_constants.HF_HUB_CACHE
                     repo_cache = Path(cache_dir) / ("models--" + config["hf_repo_id"].replace("/", "--"))
@@ -359,6 +379,7 @@ async def get_model_status():
                     downloading=is_downloading,
                     size_mb=size_mb,
                     loaded=loaded,
+                    engine=config["engine"],
                 )
             )
         except Exception:
@@ -378,6 +399,7 @@ async def get_model_status():
                     downloading=is_downloading,
                     size_mb=None,
                     loaded=loaded,
+                    engine=config["engine"],
                 )
             )
 

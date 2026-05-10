@@ -235,7 +235,7 @@ class CaptureRefineRequest(BaseModel):
     """Request to refine a capture's transcript via the LLM."""
 
     flags: Optional[RefinementFlagsModel] = None
-    model_size: Optional[str] = Field(default=None, pattern="^(0\\.6B|1\\.7B|4B)$")
+    model_size: Optional[str] = Field(default=None)
 
 
 class CaptureRetranscribeRequest(BaseModel):
@@ -251,7 +251,7 @@ class CaptureSettingsResponse(BaseModel):
     stt_model: str = Field(default="turbo", pattern="^(base|small|medium|large|turbo)$")
     language: str = Field(default="auto")
     auto_refine: bool = True
-    llm_model: str = Field(default="0.6B", pattern="^(0\\.6B|1\\.7B|4B)$")
+    llm_model: str = Field(default="0.6B")
     smart_cleanup: bool = True
     self_correction: bool = True
     preserve_technical: bool = True
@@ -275,7 +275,7 @@ class CaptureSettingsUpdate(BaseModel):
     stt_model: Optional[str] = Field(default=None, pattern="^(base|small|medium|large|turbo)$")
     language: Optional[str] = None
     auto_refine: Optional[bool] = None
-    llm_model: Optional[str] = Field(default=None, pattern="^(0\\.6B|1\\.7B|4B)$")
+    llm_model: Optional[str] = Field(default=None)
     smart_cleanup: Optional[bool] = None
     self_correction: Optional[bool] = None
     preserve_technical: Optional[bool] = None
@@ -372,7 +372,7 @@ class LLMGenerateRequest(BaseModel):
 
     prompt: str = Field(..., min_length=1, max_length=50000)
     system: Optional[str] = Field(None, max_length=4000)
-    model_size: Optional[str] = Field(default="0.6B", pattern="^(0\\.6B|1\\.7B|4B)$")
+    model_size: Optional[str] = Field(default="0.6B")
     max_tokens: int = Field(default=512, ge=1, le=4096)
     temperature: float = Field(default=0.7, ge=0.0, le=2.0)
     # Few-shot (user, assistant) pairs prepended as real chat turns.
@@ -474,6 +474,7 @@ class ModelStatus(BaseModel):
     downloading: bool = False  # True if download is in progress
     size_mb: Optional[float] = None
     loaded: bool = False
+    engine: Optional[str] = None
 
 
 class ModelStatusListResponse(BaseModel):

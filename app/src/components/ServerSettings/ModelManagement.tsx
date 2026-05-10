@@ -89,6 +89,10 @@ const MODEL_DESCRIPTIONS: Record<string, string> = {
     'Qwen3 1.7B — balanced size and quality. Handles subtle self-corrections and technical vocabulary better than the 0.6B. Runs at ~1.1 GB quantized on Apple Silicon.',
   'qwen3-4b':
     'Qwen3 4B — highest quality local refinement and longer-form reasoning. ~2.5 GB quantized on Apple Silicon, ~8 GB at full precision on PyTorch.',
+  llama3: 'Llama 3 — meta\'s latest large language model, running via Ollama. Excellent for general purpose reasoning and refinement.',
+  qwen2: 'Qwen 2 — Alibaba\'s powerful language model, running via Ollama. Strong multilingual capabilities.',
+  phi3: 'Phi 3 — Microsoft\'s lightweight but capable model, running via Ollama. High efficiency for quick tasks.',
+  mistral: 'Mistral 7B — the classic high-performance open model, running via Ollama. Reliable and well-balanced.',
 };
 
 function formatDownloads(n: number): string {
@@ -409,15 +413,16 @@ export function ModelManagement() {
   const voiceModels =
     modelStatus?.models.filter(
       (m) =>
-        m.model_name.startsWith('qwen-tts') ||
-        m.model_name.startsWith('qwen-custom-voice') ||
-        m.model_name.startsWith('luxtts') ||
-        m.model_name.startsWith('chatterbox') ||
-        m.model_name.startsWith('tada') ||
-        m.model_name.startsWith('kokoro'),
+        m.engine === 'qwen' ||
+        m.engine === 'qwen_custom_voice' ||
+        m.engine === 'luxtts' ||
+        m.engine === 'chatterbox' ||
+        m.engine === 'chatterbox_turbo' ||
+        m.engine === 'tada' ||
+        m.engine === 'kokoro',
     ) ?? [];
-  const whisperModels = modelStatus?.models.filter((m) => m.model_name.startsWith('whisper')) ?? [];
-  const llmModels = modelStatus?.models.filter((m) => m.model_name.startsWith('qwen3-')) ?? [];
+  const whisperModels = modelStatus?.models.filter((m) => m.engine === 'whisper') ?? [];
+  const llmModels = modelStatus?.models.filter((m) => m.engine === 'qwen_llm' || m.engine === 'ollama') ?? [];
 
   // Build sections
   const sections: { label: string; models: ModelStatus[] }[] = [
@@ -680,7 +685,7 @@ export function ModelManagement() {
               <DialogHeader>
                 <DialogTitle>{freshSelectedModel.display_name}</DialogTitle>
                 <DialogDescription className="flex items-center gap-1.5">
-                  {freshSelectedModel.hf_repo_id ? (
+                  {freshSelectedModel.hf_repo_id && freshSelectedModel.engine !== 'ollama' ? (
                     <a
                       href={`https://huggingface.co/${freshSelectedModel.hf_repo_id}`}
                       target="_blank"
